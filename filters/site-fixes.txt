@@ -1,0 +1,11 @@
+! Site fixes verified on 2026-12-21. Also importable into uBO MV2 My filters.
+! The alternate javgg player requests pointer lock during a sandbox check.
+vidjavgg.xyz##+js(set, Element.prototype.requestPointerLock, noopFunc)
+javgg.net##+js(nowoif)
+! F4s: allow the player to start without enabling its ad and popup state.
+f4jav.xyz,f4stream.com,f4scdn.com##+js(set, Object.prototype.blockAdblock, false)
+f4jav.xyz,f4stream.com,f4scdn.com##+js(set, Object.prototype.adblock, false)
+f4jav.xyz,f4stream.com,f4scdn.com##+js(set, Object.prototype.adsOn, false)
+f4jav.xyz,f4stream.com,f4scdn.com##+js(nowoif)
+! Filecrypt's document-wide handler synthesizes a hidden ad link on mousedown.
+filecrypt.cc##+js(rmnt, script, h.onmousedown)

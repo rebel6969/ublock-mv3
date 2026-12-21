@@ -10,7 +10,7 @@ and scriptlet implementations, so you keep as much of uBO's behaviour as MV3
 permits.
 
 Derived from [uBlock Origin](https://github.com/gorhill/uBlock) by Raymond Hill.
-Scriptlets and redirect resources are pinned to uBlock Origin 1.77.4.
+Scriptlets and redirect resources are pinned to uBlock Origin 1.78.0.
 GPL-3.0-or-later.
 
 ---
@@ -52,8 +52,9 @@ uBO's own format, so backups move in both directions.
 
 ## What it does
 
-Counts below describe a measured filter-list snapshot; refreshing lists or changing
-the selection changes the totals.
+Counts below describe the 1.0.36 reference snapshot; refreshing lists or changing
+the selection changes the totals. Version 1.0.37 follows uBO 1.78.0's compact
+domain-based URLhaus list, which can refresh in full within Chrome's rule limit.
 
 | | |
 |---|---|
@@ -95,6 +96,14 @@ fresh baselines, picks those changes up. (Before 1.0.12 a list that did not fit
 still had its dropped rules switched off without its new ones, which weakened
 blocking: in October 2026 one malware list grew by 13,831 rules and every list
 after it, EasyList included, lost rules it still had.)
+
+### Site compatibility
+
+`filters/site-fixes.txt` supplies a small set of packaged scriptlet filters for
+javgg's alternate-player cursor capture, F4s ad-block detection and popups, and
+Filecrypt's background-click ad tab. Normal video fullscreen and Filecrypt's
+download helpers remain available. These filters do not need **Allow user scripts**.
+For MV2 uBlock Origin, import the same file into **My filters** and apply changes.
 
 ---
 

@@ -130,6 +130,8 @@ async function main() {
     const secret = randomBytes(16).toString('hex');
     const isTrusted = name => name.startsWith('ublock-');
     const lists = fetched.map(f => ({ name: f.token, text: readFileSync(f.path, 'utf-8') }));
+    // Small, shared site fixes; packaged scriptlets need no user-script permission.
+    lists.push({ name: 'site-fixes', text: readFileSync(resolve(ROOT, 'filters/site-fixes.txt'), 'utf-8') });
     // config/my-overrides.txt: the owner's own filters for this build only
     // (git-ignored, so never published). It exists for exceptions: My filters'
     // `#@#` lines are not applied at runtime (src/lib/user-filters.js), so a
