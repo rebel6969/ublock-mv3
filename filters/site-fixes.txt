@@ -11,6 +11,13 @@ javgg.net,vidjavgg.xyz,vidhigh-embed.com,vidhigh-player.com,vidhigh-stream.com,e
 javgg.net>>##+js(nowoif, /^ _blank$/)
 vidjavgg.xyz,vidhigh-embed.com,vidhigh-player.com,vidhigh-stream.com,earnvidjavgg.xyz##+js(nowoif, /^ _blank$/)
 javgg.net##+js(nowoif)
+! VidHigh: remove time-0 popunder ad gates (fixes 3 dead clicks on Play) and allow playback when allow_adblock is false.
+javgg.net>>##+js(json-prune, stream.ads stream.pops)
+vidjavgg.xyz,vidhigh-embed.com,vidhigh-player.com,vidhigh-stream.com,earnvidjavgg.xyz##+js(json-prune, stream.ads stream.pops)
+javgg.net>>##+js(json-prune-fetch-response, data.settings.allow_adblock, , propsToMatch, /api/stream?)
+vidjavgg.xyz,vidhigh-embed.com,vidhigh-player.com,vidhigh-stream.com,earnvidjavgg.xyz##+js(json-prune-fetch-response, data.settings.allow_adblock, , propsToMatch, /api/stream?)
+javgg.net>>##+js(set, Object.prototype.allow_adblock, true)
+vidjavgg.xyz,vidhigh-embed.com,vidhigh-player.com,vidhigh-stream.com,earnvidjavgg.xyz##+js(set, Object.prototype.allow_adblock, true)
 ! F4s: allow the player to start without enabling its ad and popup state.
 f4jav.xyz,f4stream.com,f4scdn.com##+js(set, Object.prototype.blockAdblock, false)
 f4jav.xyz,f4stream.com,f4scdn.com##+js(set, Object.prototype.adblock, false)
