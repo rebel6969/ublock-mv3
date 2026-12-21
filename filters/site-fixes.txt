@@ -1,6 +1,8 @@
 ! Site fixes verified on 2026-12-21. Also importable into uBO MV2 My filters.
 ! The alternate javgg player requests pointer lock during a sandbox check.
 vidjavgg.xyz##+js(set, Element.prototype.requestPointerLock, noopFunc)
+! The ad runner opens an empty tab first, then replaces its location.
+vidjavgg.xyz##+js(nowoif, /^ _blank$/)
 javgg.net##+js(nowoif)
 ! F4s: allow the player to start without enabling its ad and popup state.
 f4jav.xyz,f4stream.com,f4scdn.com##+js(set, Object.prototype.blockAdblock, false)

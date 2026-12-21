@@ -53,7 +53,7 @@ uBO's own format, so backups move in both directions.
 ## What it does
 
 Counts below describe the 1.0.36 reference snapshot; refreshing lists or changing
-the selection changes the totals. Version 1.0.37 follows uBO 1.78.0's compact
+the selection changes the totals. Version 1.0.38 follows uBO 1.78.0's compact
 domain-based URLhaus list, which can refresh in full within Chrome's rule limit.
 
 | | |
