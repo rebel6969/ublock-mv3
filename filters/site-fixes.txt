@@ -1,8 +1,15 @@
-! Site fixes verified on 2026-12-21. Also importable into uBO MV2 My filters.
-! The alternate javgg player requests pointer lock during a sandbox check.
-vidjavgg.xyz##+js(set, Element.prototype.requestPointerLock, noopFunc)
-! The ad runner opens an empty tab first, then replaces its location.
-vidjavgg.xyz##+js(nowoif, /^ _blank$/)
+! Title: uBlock Site Fixes
+! Description: Shared site-compatibility filters for uBlock Origin MV2 and uBlock MV3.
+! Expires: 1 days
+! Last modified: 2026-12-21
+!
+! javgg / VidHigh: prevent pointer lock during sandbox check (keeps normal fullscreen).
+! Separate javgg.net>> lines give MV2 ancestor-origin coverage across rotating mirrors while keeping explicit hosts valid in MV3.
+javgg.net>>##+js(set, Element.prototype.requestPointerLock, noopFunc)
+javgg.net,vidjavgg.xyz,vidhigh-embed.com,vidhigh-player.com,vidhigh-stream.com,earnvidjavgg.xyz##+js(set, Element.prototype.requestPointerLock, noopFunc)
+! VidHigh ad runner opens an empty _blank tab, then replaces its location.
+javgg.net>>##+js(nowoif, /^ _blank$/)
+vidjavgg.xyz,vidhigh-embed.com,vidhigh-player.com,vidhigh-stream.com,earnvidjavgg.xyz##+js(nowoif, /^ _blank$/)
 javgg.net##+js(nowoif)
 ! F4s: allow the player to start without enabling its ad and popup state.
 f4jav.xyz,f4stream.com,f4scdn.com##+js(set, Object.prototype.blockAdblock, false)
