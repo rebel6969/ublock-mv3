@@ -253,6 +253,23 @@ async function main() {
     // --- emit dynamic seed ----------------------------------------------------
     // Shipped as data, installed into the dynamic ruleset by the service worker,
     // and refreshable from source at runtime.
+    // Always ship network/allow rules from filters/site-fixes.txt (using the fresh
+    // on-disk copy when already subscribed by URL, else adding a dedicated list)
+    // so both local and public MV3 builds enforce shared site-fix allow rules.
+    const siteFixesURL = 'https://raw.githubusercontent.com/rebel6969/ublock-mv3/main/filters/site-fixes.txt';
+    const siteFixesText = readFileSync(resolve(ROOT, 'filters/site-fixes.txt'), 'utf-8');
+    if ( textByToken.has(siteFixesURL) ) {
+        textByToken.set(siteFixesURL, siteFixesText);
+    } else {
+        textByToken.set('site-fixes', siteFixesText);
+        metaByToken.set('site-fixes', {
+            token: 'site-fixes',
+            kind: 'catalog',
+            title: 'uBlock Site Fixes',
+            urls: [ siteFixesURL ],
+        });
+        dynamicTokens.push('site-fixes');
+    }
     const dynamicLists = [];
     for ( const token of dynamicTokens ) {
         const text = textByToken.get(token);

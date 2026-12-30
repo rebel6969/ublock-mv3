@@ -1,7 +1,7 @@
 ! Title: uBlock Site Fixes
 ! Description: Shared site-compatibility filters for uBlock Origin MV2 and uBlock MV3.
 ! Expires: 1 days
-! Last modified: 2026-12-21
+! Last modified: 2026-12-30
 !
 ! javgg / VidHigh: prevent pointer lock during sandbox check (keeps normal fullscreen).
 ! Separate javgg.net>> lines give MV2 ancestor-origin coverage across rotating mirrors while keeping explicit hosts valid in MV3.
@@ -25,3 +25,9 @@ f4jav.xyz,f4stream.com,f4scdn.com##+js(set, Object.prototype.adsOn, false)
 f4jav.xyz,f4stream.com,f4scdn.com##+js(nowoif)
 ! Filecrypt's document-wide handler synthesizes a hidden ad link on mousedown.
 filecrypt.cc##+js(rmnt, script, h.onmousedown)
+! sextb: allow the same-origin ad-gate nonce script (popup click neutralized) and unhide AdGuard bait selectors so STB\AdGate proof passes with 3p ads blocked.
+@@||sextb.net/js/popup.js/$script,1p
+@@||sextb.cc/js/popup.js/$script,1p
+sextb.cc,sextb.net##+js(aeld, click, sx_pop)
+sextb.cc,sextb.net#@#div[data-spots]
+sextb.cc,sextb.net#@#.right div[data-asg-ins]
