@@ -1,7 +1,7 @@
 ! Title: uBlock Site Fixes
 ! Description: Shared site-compatibility filters for uBlock Origin MV2 and uBlock MV3.
 ! Expires: 1 days
-! Last modified: 2026-12-30
+! Last modified: 2027-01-01
 !
 ! javgg / VidHigh: prevent pointer lock during sandbox check (keeps normal fullscreen).
 ! Separate javgg.net>> lines give MV2 ancestor-origin coverage across rotating mirrors while keeping explicit hosts valid in MV3.
@@ -31,3 +31,5 @@ filecrypt.cc##+js(rmnt, script, h.onmousedown)
 sextb.cc,sextb.net##+js(aeld, click, sx_pop)
 sextb.cc,sextb.net#@#div[data-spots]
 sextb.cc,sextb.net#@#.right div[data-asg-ins]
+! DEXTools: hide the top anti-adblock banner even without RUAdList enabled.
+dextools.io##.ad-block-message

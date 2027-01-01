@@ -401,6 +401,17 @@ async function loadGenericExcepted() {
     return genericExceptedCache;
 }
 
+let genericHighPromise = null;
+function hasGenericHighCSS() {
+    if ( genericHighPromise === null ) {
+        genericHighPromise = fetch(chrome.runtime.getURL('data/cosmetic/index.json'))
+            .then(r => r.json())
+            .then(idx => (idx?.genericHighSelectors ?? 0) > 0)
+            .catch(() => false);
+    }
+    return genericHighPromise;
+}
+
 async function cosmeticFor(hostname) {
     const [ config, hide ] = await Promise.all([ loadConfig(), loadHideExceptions() ]);
     const ladder = hostnameLadder(hostname);
@@ -489,7 +500,7 @@ async function cosmeticFor(hostname) {
     for ( const s of (noGeneric ? [] : (user.generic ?? [])) ) {
         if ( seenSel.has(s) === false ) { seenSel.add(s); selectors.push(s); }
     }
-    return { selectors, styles, procedural, disabled: false };
+    return { selectors, styles, procedural, noGeneric, disabled: false };
 }
 
 // In-memory copy of the compiled user cosmetic filters; dropped whenever they
@@ -1398,7 +1409,65 @@ chrome.alarms.onAlarm.addListener(async alarm => {
 /* Messaging                                                                  */
 
 const HANDLERS = {
-    async getCosmetic({ hostname }) { return cosmeticFor(hostname); },
+    // Inject highly-generic + site-specific CSS as USER stylesheets so
+    // `display:none!important` beats author `!important` rules (e.g. Angular
+    // scoped styles), bypasses page CSP, and leaves zero DOM `<style>` nodes.
+    // Extension-page callers (no sender.tab) still get the full result object.
+    async getCosmetic({ hostname }, sender) {
+        const r = await cosmeticFor(hostname);
+        if ( r.disabled === true ) { return r; }
+        const tabId = sender?.tab?.id;
+        const frameId = sender?.frameId;
+        if ( typeof tabId !== 'number' || typeof frameId !== 'number' ) { return r; }
+
+        const target = { tabId, frameIds: [ frameId ] };
+        const jobs = [];
+        if ( r.noGeneric !== true && await hasGenericHighCSS() ) {
+            jobs.push(chrome.scripting.insertCSS({
+                target,
+                files: [ 'data/cosmetic/generic-high.css' ],
+                origin: 'USER',
+            }));
+        }
+        const css = [];
+        if ( r.selectors.length !== 0 ) {
+            css.push(`${r.selectors.join(',\n')}\n{display:none!important;}`);
+        }
+        if ( r.styles.length !== 0 ) { css.push(...r.styles); }
+        if ( css.length !== 0 ) {
+            jobs.push(chrome.scripting.insertCSS({ target, css: css.join('\n'), origin: 'USER' }));
+        }
+        let injected = true;
+        if ( jobs.length !== 0 ) {
+            try { await Promise.all(jobs); }
+            catch { injected = false; }
+        }
+        if ( injected ) {
+            return { procedural: r.procedural, disabled: false, injected: true };
+        }
+        return { selectors: r.selectors, styles: r.styles, procedural: r.procedural, disabled: false, injected: false };
+    },
+
+    // USER-origin CSS sink for generic.js (lowly-generic matches) and
+    // procedural.js (domFilterer.addCSS), matching uBO MV2's vAPI.userStylesheet.
+    async insertCSS({ css }, sender) {
+        if ( typeof css !== 'string' || css === '' ) { return { injected: true }; }
+        const tabId = sender?.tab?.id;
+        const frameId = sender?.frameId;
+        if ( typeof tabId !== 'number' || typeof frameId !== 'number' ) {
+            return { injected: false };
+        }
+        try {
+            await chrome.scripting.insertCSS({
+                target: { tabId, frameIds: [ frameId ] },
+                css,
+                origin: 'USER',
+            });
+            return { injected: true };
+        } catch {
+            return { injected: false };
+        }
+    },
 
     // uBO's procedural engine, injected only into frames that have procedural
     // filters (content.js asks). Declaring it for every frame cost memory and

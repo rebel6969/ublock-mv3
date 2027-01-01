@@ -5,11 +5,12 @@
 // $generichide/$elemhide sites are checked here, against data.G, so that
 // entity and regex hostname forms apply too.
 //
-//  - highly generic filters (no class/id key): one stylesheet, injected at once
+//  - highly generic filters (data/cosmetic/generic-high.css) are injected as a
+//    USER stylesheet by background.js inside getCosmetic
 //  - lowly generic filters: the DOM surveyor collects the page's class and id
 //    tokens, hashes each with uBO's hashFromStr, and injects only the selectors
-//    keyed on tokens that are present; it keeps surveying added nodes and
-//    class/id changes.
+//    keyed on tokens that are present via USER-origin insertCSS; it keeps
+//    surveying added nodes and class/id changes.
 //
 // Adapted from uBO Lite's js/scripting/css-generic.js (GPL-3.0-or-later,
 // Copyright (C) 2014-present Raymond Hill), which does the same for MV3. The
@@ -21,7 +22,7 @@
     if ( typeof data !== 'object' || data === null ) { return; }
     if ( document.documentElement === null ) { return; }
 
-    const { B, E, H, G } = data;
+    const { B, E, G } = data;
     const BUCKET_MASK = B.length - 1;
     // U+0001 separates a selector from its exception-list index.
     const EXC_SEP = String.fromCharCode(1);
@@ -131,19 +132,28 @@
     /* --------------------------------------------------------------------- */
     /* Stylesheet output                                                      */
 
-    // content.js owns the frame's stylesheet; fall back to a local one if it
-    // is not present (it always is when both are injected).
+    // content.js owns the frame's USER-origin CSS sink; if generic.js runs
+    // alone, call background.js directly and fall back to a DOM <style> only
+    // if chrome.scripting.insertCSS fails.
     let ownStyle = null;
-    const insertCSS = css => {
-        if ( typeof self.__ubmv3_addCSS === 'function' ) {
-            self.__ubmv3_addCSS(css);
-            return;
-        }
+    const addFallback = css => {
         if ( ownStyle === null ) {
             ownStyle = document.createElement('style');
             (document.head || document.documentElement).appendChild(ownStyle);
         }
         ownStyle.appendChild(document.createTextNode(css + '\n'));
+    };
+    const insertCSS = css => {
+        if ( typeof self.__ubmv3_addCSS === 'function' ) {
+            self.__ubmv3_addCSS(css);
+            return;
+        }
+        try {
+            chrome.runtime.sendMessage({ what: 'insertCSS', css })
+                .then(reply => { if ( reply?.result?.injected !== true ) { addFallback(css); } })
+                .catch(( ) => {});
+        } catch {
+        }
     };
 
     /* --------------------------------------------------------------------- */
@@ -151,13 +161,15 @@
 
     const maxSurveyTimeSlice = 4;
     const maxSurveyNodeSlice = 64;
-    const stopAllRatio = 0.95;
-    let surveyCount = 0;
+    // Match uBO MV2's domSurveyor shutdown policy: shut down only after both
+    // 256 consecutive fruitless passes AND 5 minutes without a hit, so live
+    // SPAs (e.g. price tickers) do not lose generic hiding a few seconds in.
+    const shutdownWindowMs = 300000;
+    const maxConsecutiveMisses = 256;
+    let canShutdownAfter = Date.now() + shutdownWindowMs;
     let surveyMissCount = 0;
     let styleSheetTimer;
     let processTimer;
-    let domChangeTimer;
-    let lastDomChange = Date.now();
     const pendingSelectors = new Set();
 
     const pendingNodes = {
@@ -198,7 +210,6 @@
             nodes.length = 0;
             if ( performance.now() >= deadline ) { break; }
         }
-        surveyCount += 1;
         let found = 0;
         for ( const hash of pendingHashes ) {
             const selectors = selectorsForHash(hash);
@@ -210,12 +221,13 @@
         if ( pendingNodes.hasNodes() ) { scheduleProcess(); }
         if ( found === 0 ) {
             surveyMissCount += 1;
-            if ( surveyCount >= 64 && (surveyMissCount / surveyCount) >= stopAllRatio ) {
+            if ( surveyMissCount >= maxConsecutiveMisses && Date.now() >= canShutdownAfter ) {
                 stopAll();
             }
             return;
         }
         surveyMissCount = 0;
+        canShutdownAfter = Date.now() + shutdownWindowMs;
         if ( styleSheetTimer !== undefined ) { return; }
         styleSheetTimer = self.requestAnimationFrame(( ) => {
             styleSheetTimer = undefined;
@@ -249,34 +261,18 @@
             }
         }
         if ( pendingNodes.hasNodes() === false && pendingHashes.size === 0 ) { return; }
-        lastDomChange = Date.now();
         scheduleProcess();
     };
 
     let observer = new MutationObserver(processChanges);
 
     const stopAll = ( ) => {
-        if ( domChangeTimer !== undefined ) {
-            self.clearTimeout(domChangeTimer);
-            domChangeTimer = undefined;
-        }
         if ( observer !== undefined ) {
             observer.disconnect();
             observer.takeRecords();
             observer = undefined;
         }
     };
-
-    // Stop once the page has been static for 30 s, as uBO Lite does.
-    const checkDomChanges = ( ) => {
-        domChangeTimer = undefined;
-        if ( observer === undefined ) { return; }
-        if ( (Date.now() - lastDomChange) > 30000 ) { return stopAll(); }
-        domChangeTimer = self.setTimeout(checkDomChanges, 30000);
-    };
-
-    // Highly generic filters apply to every page: inject now, at document_start.
-    if ( typeof H === 'string' && H !== '' ) { insertCSS(H); }
 
     // Survey once the document is parsed (uBO Lite runs its surveyor at
     // document_idle): observing from document_start would turn every parsed
@@ -290,7 +286,6 @@
             childList: true,
             subtree: true,
         });
-        checkDomChanges();
     };
     if ( document.readyState === 'loading' ) {
         document.addEventListener('DOMContentLoaded', start, { once: true });

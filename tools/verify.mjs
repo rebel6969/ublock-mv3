@@ -481,13 +481,21 @@ async function main() {
         fail(`build-only scriptlet data shipped in data/cosmetic: ${shippedScriptletShards.slice(0, 3).join(', ')}`);
     }
     const genericLookup = resolve(cosDir, 'generic-lookup.js');
+    const genericHigh = resolve(cosDir, 'generic-high.css');
     if ( existsSync(genericLookup) === false ) { fail('data/cosmetic/generic-lookup.js missing'); }
-    for ( const retired of [ 'generic.css', 'generic-high.json', 'generic-high.css' ] ) {
+    if ( existsSync(genericHigh) === false ) { fail('data/cosmetic/generic-high.css missing'); }
+    else if ( index.genericHighSelectors > 0 && statSync(genericHigh).size === 0 ) {
+        fail('data/cosmetic/generic-high.css is empty despite genericHighSelectors > 0');
+    }
+    if ( existsSync(genericLookup) && /^H:\s*/m.test(readFileSync(genericLookup, 'utf-8')) ) {
+        fail('data/cosmetic/generic-lookup.js still embeds H: (highly generic CSS belongs in generic-high.css)');
+    }
+    for ( const retired of [ 'generic.css', 'generic-high.json' ] ) {
         if ( existsSync(resolve(cosDir, retired)) ) { fail(`retired file still shipped: data/cosmetic/${retired}`); }
     }
     note(`cosmetic: ${specific.length} specific shards, generic-lookup.js ` +
-        `${(statSync(genericLookup).size / 1048576).toFixed(2)} MiB ` +
-        `(${index.genericLowlySelectors} lowly + ${index.genericHighSelectors} highly generic)`);
+        `${(statSync(genericLookup).size / 1048576).toFixed(2)} MiB (${index.genericLowlySelectors} lowly), ` +
+        `generic-high.css ${(statSync(genericHigh).size / 1024).toFixed(0)} KiB (${index.genericHighSelectors} highly generic)`);
 
     // --- delta-update baselines ---------------------------------------------
     // Every static ruleset needs a baseline, and it must describe exactly the
@@ -865,6 +873,21 @@ async function main() {
             fail('backup userFilters negative control: string-only code did not fail on a 1.76 array');
         } else {
             note('backup userFilters: 1.76 line arrays and older text both read; other shapes refused; old reader fails on 1.76');
+        }
+    }
+
+    // --- USER-origin cosmetic CSS injection ---------------------------------
+    {
+        const swSrc = readFileSync(resolve(DIST, 'background.js'), 'utf-8');
+        const contentSrc = readFileSync(resolve(DIST, 'content.js'), 'utf-8');
+        const genericSrc = readFileSync(resolve(DIST, 'generic.js'), 'utf-8');
+        const userOriginCount = (swSrc.match(/origin:\s*['"]USER['"]/g) ?? []).length;
+        if ( userOriginCount < 3 || swSrc.includes('data/cosmetic/generic-high.css') === false ||
+             contentSrc.includes("what: 'insertCSS'") === false ||
+             genericSrc.includes('shutdownWindowMs = 300000') === false ) {
+            fail(`USER-origin cosmetic CSS invariant broken (origin:USER sites=${userOriginCount})`);
+        } else {
+            note(`USER-origin cosmetic CSS: ${userOriginCount} insertCSS USER sites (specific, generic-high.css, dynamic/procedural) + MV2 surveyor window`);
         }
     }
 

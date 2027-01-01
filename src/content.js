@@ -48,11 +48,13 @@
     const vAPI = self.vAPI;
 
     /* --------------------------------------------------------------------- */
-    /* Stylesheet sink, shared with generic.js in this isolated world          */
+    /* USER-origin stylesheet sink, shared with generic.js and procedural.js  */
 
+    // Fallback DOM <style> used only if chrome.scripting.insertCSS fails (e.g.
+    // an opaque/sandboxed frame). On normal frames no <style> node is created.
     let styleEl = null;
-    const pendingCSS = [];
-    const attachStyle = ( ) => {
+    const pendingFallback = [];
+    const attachFallback = ( ) => {
         const parent = document.head || document.documentElement;
         if ( parent === null ) { return false; }
         if ( styleEl === null ) {
@@ -60,16 +62,43 @@
             styleEl.setAttribute('data-ubmv3', '');
         }
         if ( styleEl.isConnected === false ) { parent.appendChild(styleEl); }
-        if ( pendingCSS.length !== 0 ) {
-            styleEl.appendChild(document.createTextNode(pendingCSS.join('\n') + '\n'));
-            pendingCSS.length = 0;
+        if ( pendingFallback.length !== 0 ) {
+            styleEl.appendChild(document.createTextNode(pendingFallback.join('\n') + '\n'));
+            pendingFallback.length = 0;
         }
         return true;
     };
+    const addFallbackCSS = css => {
+        pendingFallback.push(css);
+        if ( attachFallback() === false ) {
+            document.addEventListener('DOMContentLoaded', attachFallback, { once: true });
+        }
+    };
+
+    const injectedCSS = new Set();
+    let cssQueue = [];
+    let cssFlushQueued = false;
+    const flushCSS = ( ) => {
+        cssFlushQueued = false;
+        if ( cssQueue.length === 0 ) { return; }
+        const batch = cssQueue.join('\n');
+        cssQueue = [];
+        try {
+            chrome.runtime.sendMessage({ what: 'insertCSS', css: batch })
+                .then(reply => {
+                    if ( reply?.result?.injected !== true ) { addFallbackCSS(batch); }
+                })
+                .catch(( ) => { /* extension reloading or frame closing */ });
+        } catch {
+        }
+    };
     const addCSS = css => {
-        pendingCSS.push(css);
-        if ( attachStyle() === false ) {
-            document.addEventListener('DOMContentLoaded', attachStyle, { once: true });
+        if ( typeof css !== 'string' || css === '' || injectedCSS.has(css) ) { return; }
+        injectedCSS.add(css);
+        cssQueue.push(css);
+        if ( cssFlushQueued === false ) {
+            cssFlushQueued = true;
+            queueMicrotask(flushCSS);
         }
     };
     self.__ubmv3_addCSS = addCSS;
@@ -141,12 +170,14 @@
             const r = reply?.result;
             if ( r === undefined || r.disabled === true ) { return; }
 
-            const css = [];
-            if ( Array.isArray(r.selectors) && r.selectors.length !== 0 ) {
-                css.push(`${r.selectors.join(',\n')}\n{display:none!important;}`);
+            if ( r.injected !== true ) {
+                const css = [];
+                if ( Array.isArray(r.selectors) && r.selectors.length !== 0 ) {
+                    css.push(`${r.selectors.join(',\n')}\n{display:none!important;}`);
+                }
+                if ( Array.isArray(r.styles) ) { css.push(...r.styles); }
+                if ( css.length !== 0 ) { addFallbackCSS(css.join('\n')); }
             }
-            if ( Array.isArray(r.styles) ) { css.push(...r.styles); }
-            if ( css.length !== 0 ) { addCSS(css.join('\n')); }
 
             if ( Array.isArray(r.procedural) === false || r.procedural.length === 0 ) { return; }
             if ( typeof vAPI.DOMProceduralFilterer !== 'function' ) {
